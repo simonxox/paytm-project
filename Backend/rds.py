@@ -1,16 +1,17 @@
 from flask import Flask, request, jsonify
 import pymysql
+import os
 from flask_cors import CORS
 
 app = Flask(__name__)
 CORS(app)  # Allow frontend to call backend
 
-# RDS MySQL config
+# ---------- RDS MySQL config using env variables ----------
 db_config = {
-    "host": "",  #add your rds  
-    "user": "admin",
-    "password": "Cloud1234",  #add your password 
-    "database": "paytm"  #add your db name 
+    "host": os.environ.get("DB_HOST"),
+    "user": os.environ.get("DB_USER"),
+    "password": os.environ.get("DB_PASSWORD"),
+    "database": os.environ.get("DB_NAME")
 }
 
 def get_db_connection():
@@ -20,6 +21,19 @@ def get_db_connection():
         password=db_config["password"],
         database=db_config["database"]
     )
+
+# ---------- HEALTH CHECK ----------
+@app.route("/health", methods=["GET"])
+def health():
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT 1")  # simple query to check DB connectivity
+        cursor.close()
+        conn.close()
+        return jsonify({"status": "UP"}), 200
+    except Exception as e:
+        return jsonify({"status": "DOWN", "error": str(e)}), 500
 
 # ---------- SIGNUP / SAVE ----------
 @app.route("/api/save", methods=["POST"])
@@ -45,7 +59,6 @@ def save_user():
         return jsonify({"message": "User registered successfully"}), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 500
-
 
 # ---------- LOGIN / CHECK ----------
 @app.route("/api/login", methods=["POST"])
@@ -75,6 +88,7 @@ def login_user():
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
-
+# ---------- MAIN ----------
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000)
+
